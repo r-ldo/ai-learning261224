@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>위험물 표지 YOLO 이론 딥다이브</title>
+<meta name="claude:search" content="컨테이너의 위험물 표지를 찾는 YOLO가 어떻게 배우고 판단하는지 고등학생 수준의 수학으로 설명하는 한국어 자료. 뉴런, 손실과 기울기, 합성곱, 확률 점수, 일반화와 과적합을 손계산과 움직이는 그림으로 풀고 직접 학습한 모델의 결과와 잇는다. 흰 바탕의 긴 설명 페이지.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#14171c;--dim:#454c57;--rule:#c9ced6;--soft:#eef1f5;--A:#c8321a;--B:#0b57b0;--T:#14713a;--P:#6b2fa0;--blue:#0b57b0;--grey:#6b7280}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.65 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+section,header,footer{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+section>*,header>*,footer>*{max-width:1200px;margin-inline:auto}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.15;font-weight:800;margin-block:0 16px}
+h2{font-size:clamp(28px,3.6vw,42px);line-height:1.2;font-weight:800;margin-block:0 14px}
+h3{font-size:22px;line-height:1.35;margin:28px auto 8px}
+p,ul,ol{margin-block:0 14px}section>p,section>ul,section>ol{max-width:1200px}p,li{text-wrap:pretty}p{max-width:46em}section>p{padding-right:max(0px,calc(100% - 46em))}
+header{background:var(--bg);border-top:14px solid var(--ink)}.tint{background:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+figure{margin:0}img{display:block;width:100%;height:auto;background:#0002}figcaption{font-size:17px;line-height:1.45;padding-top:8px;font-weight:600}.chip{display:inline-block;padding:1px 10px;margin-right:6px;color:#fff;font-weight:800}.k정답{background:var(--T)}.kA{background:var(--A)}.kB{background:var(--B)}.k28에폭,.i{background:#3b4250;color:#fff}img[data-f]{cursor:zoom-in}dialog{border:0;padding:0;background:#000;max-width:96vw;max-height:96vh}dialog img{width:auto;max-width:96vw;height:auto;max-height:96vh;min-height:min(90vh,90vw)}dialog::backdrop{background:#000c}.k48에폭,.kE2{background:var(--P)}.mos{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.none{display:grid;place-items:center;aspect-ratio:1;padding:10px;border:1px dashed var(--grey);color:var(--dim);font-size:13px;text-align:center}
+.big{font-size:clamp(44px,7vw,84px);font-weight:800;line-height:1}
+.bar{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr);gap:4px 14px;align-items:center;margin-block:8px}
+.track{display:flex;height:42px;background:#d9dee5}.track i{display:flex;align-items:center;padding-left:8px;font-style:normal;font-weight:800;font-size:19px;white-space:nowrap;overflow:hidden}
+.a{background:var(--A);color:#fff}.b{background:var(--B);color:#fff}.c{background:#59616d;color:#fff}.g{background:var(--T);color:#fff}.p{background:var(--P);color:#fff}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-block:18px}button{font-size:18px;font-weight:600;font:600 18px/1.3 inherit;font-family:inherit;min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.set{margin-block:0 30px}.set>p{font-weight:600;margin-bottom:8px}
+input[type=range]{display:block;margin:0;width:calc(100% - 44px);height:44px;accent-color:var(--P)}svg{display:block;width:100%;height:auto}
+.read{display:flex;flex-wrap:wrap;gap:10px 36px;margin-block:6px 10px}.read b{font-size:32px;display:block;line-height:1.2}
+.note{border-top:1px solid var(--rule);padding-top:12px;color:var(--dim);font-size:17px}
+a{color:inherit}dt{font-weight:800;margin-top:18px}dd{margin:4px 0 0;max-width:46em}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-top:1px solid var(--rule)}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}.six{grid-template-columns:repeat(3,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr);gap:14px}table{font-size:16px}}
+
+.eq{font-size:clamp(21px,2.6vw,30px);font-weight:600;line-height:1.5;margin:18px auto;padding:14px 20px;border-left:0;background:var(--soft);overflow-x:auto}.tint .eq{background:#fff}
+.eq small{display:block;font-size:17px;font-weight:400;color:var(--dim)}
+.lab{border:2px solid var(--ink);padding:clamp(14px,2.4vw,28px);margin-block:22px;background:#fff}.lab h3{margin-top:0}
+.yolo{background:var(--B);color:#fff;padding:20px clamp(16px,2.4vw,28px);margin-block:22px}.yolo p:last-child{margin-bottom:0}.yolo h3{margin:0 0 6px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 14px}.steps figcaption b{display:block;font-size:20px}
+label{font-weight:600}canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;background:#fff;border:1px solid var(--rule);touch-action:none;cursor:crosshair}
+.g9{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;font-size:17px}.g9 span{padding:8px 2px;background:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:6px 22px;font-weight:600}input[type=range]{width:100%;accent-color:var(--B)}
+.wide{overflow-x:auto}svg text{font:600 15px "Gothic A1","Malgun Gothic",sans-serif;fill:var(--ink)}sub,sup{line-height:0}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){svg text{font-size:22px}}
+header.top p,footer p{max-width:1200px}#hist,#err{min-width:0}.two>.eq{margin-inline:0}.funnel{display:grid;grid-template-columns:5fr 3fr 2fr;gap:6px;margin-block:12px 18px}.funnel div{background:var(--B);color:#fff;padding:14px 16px}.funnel b{display:block;font-size:clamp(26px,4vw,46px);line-height:1.1}.grow p{margin-top:8px}
+.lab .three{align-items:start}@media(max-width:640px){.mt td,.mt th{font-size:15px;padding-right:8px}.funnel{grid-template-columns:minmax(0,1fr)}#fl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<header class="top"><h1>YOLO는 어떻게 배우고, 왜 처음 보는 사진에서 틀릴까</h1>
+<p>컨테이너에 붙은 위험물 표지를 찾는 모델을 직접 학습시켰어요. 이 모델이 답을 내는 과정을 고등학교 수학으로 풀고, 우리가 얻은 숫자로 확인해요.</p>
+<nav><a href="#model">내가 쓴 모델</a><a href="#flow">판단 과정</a><a href="#neuron">뉴런</a><a href="#grad">손실과 기울기</a><a href="#conv">합성곱</a><a href="#prob">점수와 확률</a><a href="#gen">일반화</a><a href="#fit">과적합</a><a href="#eval">채점과 보류</a><a href="#batch">배치</a><a href="#qa">예상 질문</a></nav></header>
+
+<section id="model"><h2>내가 쓴 모델은 다섯 개예요</h2>
+<p><b>YOLO</b>는 사진 한 장을 한 번에 훑어 물체의 <b>자리</b>와 <b>종류</b>를 함께 답하는 신경망이에요. 이미 다른 사진으로 배운 YOLO11에서 시작해, 위험물 표지에 맞게 다시 학습시켰어요. 최종 프로그램에서는 다섯 모델이 일을 나눠 맡아요.</p>
+<table class="mt"><thead><tr><th>맡은 일</th><th>구조</th><th>파라미터</th><th>입력 크기</th></tr></thead><tbody>
+<tr><td><b>위험물 표지</b>를 찾고 등급 맞히기</td><td>YOLO11m</td><td>약 2,007만</td><td>1280</td></tr>
+<tr><td><b>컨테이너</b> 찾기</td><td>YOLO11s</td><td>약 944만</td><td>640</td></tr>
+<tr><td><b>UN 번호판</b> 찾기</td><td>YOLO11s</td><td>약 944만</td><td>1280</td></tr>
+<tr><td>네 자리 <b>숫자 읽기</b></td><td>YOLO11s</td><td>약 943만</td><td>320</td></tr>
+<tr><td>숫자 <b>한 번 더 읽기</b></td><td>YOLO11m</td><td>약 2,006만</td><td>320</td></tr></tbody></table>
+<p style="margin-top:14px"><b>파라미터</b>는 학습으로 바뀌는 가중치와 편향의 개수예요. m은 s보다 큰 구조예요.</p>
+<h3>표지 모델은 이렇게 자랐어요</h3>
+<div class="steps grow"><div><span class="chip kA">A</span><p>합성 사진 3,685장만 배웠어요. 실제 사진에서 무너졌어요.</p></div><div><span class="chip kB">B</span><p>실제 사진 572장을 더했어요. A와 비교하는 기준이에요.</p></div><div><span class="chip kE2">E2</span><p>더 큰 구조로 바꾸고 어두운 사진과 드문 등급을 늘렸어요.</p></div><div><span class="chip i">RE5</span><p>항만 사진을 더 배운 모델과 이전 모델의 가중치를 반씩 섞은 최종판이에요.</p></div></div>
+<p>아래 이론은 <b>A와 B</b>로 설명해요. 둘은 학습 사진만 다르고 나머지 조건이 같아서, 왜 달라졌는지 말하기 가장 좋아요.</p></section>
+<section id="flow" class="tint"><h2>사진 한 장이 답이 되기까지</h2>
+<p>실제 시험 사진을 모델 B에 넣고 중간 계산을 꺼냈어요. 학습을 마친 모델에 새 사진을 넣어 답을 얻는 일을 <b>추론</b>이라고 해요. 사진을 누르면 크게 볼 수 있어요.</p>
+<div class="three" id="fl"></div>
+<h3>후보는 이렇게 줄어요</h3>
+<div class="funnel"><div><b>33,600</b>칸을 살펴요</div><div><b>30</b>개가 점수 0.25를 넘어요</div><div><b>3</b>개만 남겨요</div></div>
+<p>YOLO는 사진을 160 × 160, 80 × 80, 40 × 40칸으로 나눠 봐요. 촘촘한 칸은 작은 물체를, 성긴 칸은 큰 물체를 맡아요. 칸마다 상자 하나와 등급별 점수를 내니 모두 25,600 + 6,400 + 1,600 = 33,600개예요. 표지 하나를 여러 칸이 함께 찾기 때문에, 같은 등급의 상자가 많이 겹치면 점수가 가장 높은 것만 남겨요. 이 과정이 <b>NMS</b>예요.</p>
+<h3>같은 빨간 표지를 두 모델은 이렇게 봤어요</h3>
+<div class="two" id="sc"></div>
+<p style="margin-top:14px">정답은 3급이에요. A는 3급일 가능성을 거의 0으로 봤어요. 합성 사진만 배운 모델은 <b>자신 있게 틀렸어요</b>.</p>
+<h3>최종 프로그램은 번호까지 맞춰 봐요</h3>
+<p>표지만으로 헷갈릴 때 UN 번호가 도와줘요. UN 번호는 위험물마다 정해진 네 자리 숫자예요. 아래 조건을 하나라도 만족하지 못하면 판정에 쓰지 않고 사람에게 넘겨요.</p>
+<div class="wide"><svg viewBox="0 0 1120 395" style="min-width:860px" role="img" aria-label="표지와 번호를 찾아 읽고, 네 조건을 모두 만족하면 등급을 정하고 아니면 확인 필요로 넘기는 순서도"><g id="pg"></g></svg></div>
+<p>예를 들어 빨간 불꽃 표지만 보이고 번호를 못 읽으면, 프로그램은 억지로 고르지 않고 <b>"2.1 또는 3급 표지(확인 필요)"</b>라고 답해요.</p></section>
+
+<section id="neuron"><h2>뉴런은 곱하고 더한 뒤, 꺾어요</h2>
+<p>신경망의 가장 작은 단위인 <b>뉴런</b>은 일차함수 하나예요. 입력 x에 <b>가중치</b> w를 곱해 더하고, <b>편향</b> b로 전체를 위아래로 옮겨요. 배운다는 것은 w와 b를 바꾼다는 뜻이에요.</p>
+<div class="eq">z = w₁x₁ + w₂x₂ + b<small>z는 활성화 함수를 거치기 전의 합</small></div>
+<p>교재에서는 물고기 몸통의 밝기 147과 배경의 밝기 112를 255로 나눠 0.6과 0.4로 바꿨어요. 가중치가 1과 −1이면 이 뉴런은 <b>몸통이 배경보다 얼마나 밝은지</b>를 재요.</p>
+<div class="eq">0.6 × 1 + 0.4 × (−1) + 0 = 0.2</div>
+<h3>왜 꺾어야 할까요</h3>
+<p>일차함수에 일차함수를 넣으면 다시 일차함수예요. 2(3x + 1) + 5 = 6x + 7처럼 층을 아무리 쌓아도 직선 하나와 같아요. 층 사이에 꺾이는 함수를 넣어야 복잡한 경계를 그릴 수 있어요. 이 함수를 <b>활성화 함수</b>라고 해요.</p>
+<div class="lab"><h3>가중치와 편향을 움직여 보세요</h3><div class="two"><div>
+<label for="w1">가중치 w₁ <output id="ow1"></output></label><input type="range" id="w1" min="-2" max="2" step="0.1" value="1">
+<label for="w2">가중치 w₂ <output id="ow2"></output></label><input type="range" id="w2" min="-2" max="2" step="0.1" value="-1">
+<label for="b0">편향 b <output id="ob0"></output></label><input type="range" id="b0" min="-1" max="1" step="0.1" value="0">
+<div class="read" id="nr"></div></div><svg id="act" viewBox="0 0 520 340" role="img" aria-label="ReLU와 SiLU 그래프 위에 현재 합의 위치"></svg></div></div>
+<div class="yolo"><h3>우리 YOLO에서는</h3><p>교재의 어종 분류기는 음수를 모두 0으로 만드는 <b>ReLU</b>를 써요. YOLO11은 0 근처가 부드러운 <b>SiLU</b>를 써요. 식은 z × σ(z)이고, σ는 뒤에 나오는 시그모이드예요. 0 근처의 음수에서는 기울기가 남아 있어서, 다음에 볼 "멈춘 뉴런" 문제가 덜해요.</p></div></section>
+
+<section id="grad" class="tint"><h2>틀린 만큼 되돌아가며 고쳐요</h2>
+<p><b>손실</b>은 답이 목표에서 얼마나 벗어났는지 나타내는 숫자예요. 목표가 1인데 출력이 0.2라면 제곱오차는 (0.2 − 1)² = 0.64예요. 배우는 목적은 이 값을 줄이는 거예요.</p>
+<h3>어느 쪽으로 움직여야 할까요</h3>
+<p>미분을 써요. 가중치를 아주 조금 늘렸을 때 손실이 변하는 비율이 <b>기울기</b>예요. 가중치에서 손실까지는 함수가 세 번 이어지므로 합성함수의 미분법으로 세 변화율을 곱해요. 이것을 손실 쪽에서부터 거꾸로 계산하는 방법이 <b>역전파</b>예요.</p>
+<div class="wide"><svg viewBox="0 0 1000 250" style="min-width:680px" role="img" aria-label="값은 가중치에서 손실로, 변화율은 손실에서 가중치로 흐르는 계산 그래프"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+<g id="graph"></g></svg></div>
+<div class="eq">−1.6 × 1 × 0.6 = −0.96<small>손실의 변화율 2(0.2 − 1), ReLU의 기울기 1, 입력 0.6을 곱한 첫 가중치의 기울기</small></div>
+<p>기울기가 음수면 가중치를 늘릴 때 손실이 줄어요. 그래서 <b>기울기의 반대쪽</b>으로 조금 움직여요. 움직이는 크기를 정하는 수 η(에타)가 <b>학습률</b>이에요.</p>
+<div class="eq">새 가중치 = 1 − 0.1 × (−0.96) = 1.096</div>
+<h3>왜 손실이 줄어든다고 믿을 수 있을까요</h3>
+<p>곡선도 아주 가까이서 보면 접선과 거의 같아요. 접선을 따라 계산하면 손실은 η × (기울기 제곱의 합)만큼 줄어요. 이 예에서는 0.1 × (0.96² + 0.64² + 1.6²) = 0.39예요. 실제로는 0.64에서 0.31로 <b>0.33</b> 줄었어요. 곡선이 휘어 있어서 접선의 예측과 조금 달라요. 학습률이 너무 크면 이 차이가 커져서 손실이 오히려 늘 수도 있어요.</p>
+<div class="lab"><h3>한 걸음씩 배우게 해 보세요</h3><div class="two"><div>
+<div class="tabs" id="afn" role="group" aria-label="활성화 함수"><button data-v="relu" aria-pressed="true">ReLU</button><button data-v="silu" aria-pressed="false">SiLU</button></div>
+<div class="tabs" id="bst" role="group" aria-label="시작 편향"><button data-v="0" aria-pressed="true">시작 편향 0</button><button data-v="-0.3" aria-pressed="false">시작 편향 −0.3</button></div>
+<label for="lr">학습률 <output id="olr"></output></label><input type="range" id="lr" min="0.05" max="1.5" step="0.05" value="0.1">
+<div class="tabs"><button id="step">한 걸음 배우기</button><button id="reset">처음부터</button></div></div>
+<div><div class="read" id="gr"></div><svg id="lossc" viewBox="0 0 520 260" role="img" aria-label="걸음마다 손실의 변화"></svg></div></div><p id="gm" aria-live="polite" style="margin-bottom:0"></p></div>
+<p>시작 편향을 −0.3으로 바꾸면 합이 −0.1이 돼요. ReLU에서는 기울기에 0이 곱해져서, 손실이 1로 더 큰데도 전혀 배우지 못해요. 교재에서 본 <b>멈춘 뉴런</b>이에요. SiLU로 바꾸면 같은 자리에서도 움직여요.</p>
+<div class="yolo"><h3>우리 YOLO에서는</h3><p>원리는 같고 규모가 달라요. 가중치 약 944만 개를 한꺼번에 이렇게 고쳐요. 손실은 표지의 자리, 등급, 상자 경계의 세밀한 위치, 이렇게 세 가지에 비중을 곱해 더한 값이에요.</p><p>모델 B의 등급 손실은 1에폭 4.88, 10에폭 0.71, 100에폭 0.23이었어요. 에폭은 학습 사진 전체를 한 번 다 본 횟수예요.</p></div>
+<h3>모델 B가 배운 100에폭</h3><svg id="hist" viewBox="0 0 1000 300" role="img" aria-label="모델 B의 등급 손실은 줄고 검증 mAP50은 오르는 곡선"></svg>
+<p style="margin-top:10px">91에폭에서 손실이 한 번 더 뚝 떨어져요. 갑자기 똑똑해진 것이 아니에요. 사진 네 장을 이어 붙이는 증강을 마지막 10에폭에서 꺼서 문제가 쉬워졌어요. 검증 점수는 거의 그대로예요.</p></section>
+
+<section id="conv"><h2>작은 창 하나로 사진 전체를 훑어요</h2>
+<p>앞의 뉴런은 정해진 두 점만 봐요. 표지가 옆으로 조금만 옮겨져도 쓸 수 없어요. 그래서 3 × 3 크기의 작은 창을 옮겨 가며 <b>같은 가중치</b>로 계산을 반복해요. 이 가중치 묶음이 <b>필터</b>, 이 계산이 <b>합성곱</b>, 결과를 자리대로 모은 것이 <b>특징 맵</b>이에요.</p>
+<div class="lab"><h3>3급 표지 위에서 창을 옮겨 보세요</h3>
+<div class="tabs" id="flt" role="group" aria-label="필터"><button data-v="0" aria-pressed="true">세로 경계</button><button data-v="1" aria-pressed="false">가로 경계</button><button data-v="2" aria-pressed="false">흐리게</button></div>
+<div class="three"><figure><canvas id="ci" width="28" height="28" tabindex="0" aria-label="표지 그림. 누르거나 방향키로 창을 옮겨요"></canvas><figcaption>28 × 28로 줄인 합성 표지</figcaption></figure>
+<div><p style="margin-bottom:6px"><b>창 안의 밝기 × 필터</b></p><div class="g9" id="cg"></div><p id="cs" style="margin:10px 0 0" aria-live="polite"></p></div>
+<figure><canvas id="co" width="26" height="26" aria-label="특징 맵"></canvas><figcaption>특징 맵 (파랑은 양수, 빨강은 음수)</figcaption></figure></div>
+<p class="note" style="margin:16px 0 0">이 세 필터의 값은 원리를 보이려고 사람이 정했어요. 실제 모델은 역전파로 필터의 값을 스스로 찾아요.</p></div>
+<h3>같은 가중치를 나눠 쓰면 무엇이 좋을까요</h3>
+<p>1280 × 1280 컬러 사진의 모든 점에 가중치를 하나씩 주면, 뉴런 하나에만 1280 × 1280 × 3 = <b>491만 5,200개</b>가 필요해요. 교재의 3 × 3 컬러 필터는 3 × 3 × 3 + 1 = <b>28개</b>면 돼요. 표지가 어디에 있든 같은 필터가 찾을 수 있다는 점도 중요해요.</p>
+<h3>층을 쌓으면 더 넓게 봐요</h3>
+<p>3 × 3 필터를 한 번 거친 값은 원본의 3칸을 봐요. 그 위에 한 번 더 거치면 5칸, 세 번이면 7칸을 봐요. 중간에 크기를 절반으로 줄이면 보는 범위가 훨씬 빨리 넓어져요. 그래서 얕은 층은 선과 색에, 깊은 층은 더 큰 모양에 반응하기 쉬워요.</p>
+<div class="yolo"><h3>우리 YOLO에서는</h3><p>모델 B의 첫 층에는 3 × 3 필터가 32개 있어요. 가중치는 3 × 3 × 3 × 32 = 864개뿐이에요. 창을 두 칸씩 옮겨서 1280 × 1280 사진이 640 × 640 특징 맵 32장이 돼요. 이런 합성곱이 모두 88개 이어져요.</p></div>
+<div class="three" id="cl"></div>
+<p style="margin-top:14px">얕은 층에서는 문의 잠금 막대와 글자의 경계가 밝아요. 깊은 층에서는 한 칸이 넓은 영역을 요약해서, 컨테이너가 덩어리로 나타나요. 표지 자리는 여기서 오히려 어두워요. <b>밝은 곳이 곧 모델이 찾은 곳은 아니에요.</b> 뒤의 층이 여러 장을 함께 보고 판단해요.</p></section>
+
+<section id="prob" class="tint"><h2>점수를 확률처럼 읽는 두 가지 방법</h2>
+<p>마지막 층이 내는 z는 −∞부터 ∞까지 어떤 값도 될 수 있어요. 이것을 0과 1 사이로 바꿔야 "90%쯤 확신한다"처럼 읽을 수 있어요.</p>
+<div class="two"><div><h3>시그모이드: 등급마다 따로 묻기</h3><div class="eq">σ(z) = 1 / (1 + e<sup>−z</sup>)</div><p>"3급인가요?"와 "2.1급인가요?"를 따로 물어요. 합이 1일 필요가 없어서 둘 다 높거나 둘 다 낮을 수 있어요. <b>YOLO가 쓰는 방법</b>이에요.</p></div>
+<div><h3>소프트맥스: 하나만 고르기</h3><div class="eq">pₖ = e<sup>zₖ</sup> / (e<sup>z₁</sup> + e<sup>z₂</sup> + …)</div><p>후보끼리 확률을 나눠 가져서 합이 항상 1이에요. 몰라인지 파브다인지 고르는 <b>교재의 어종 분류기</b>가 써요.</p></div></div>
+<h3>둘은 사실 이어져 있어요</h3>
+<p>후보가 둘일 때 소프트맥스의 분자와 분모를 e<sup>z₁</sup>로 나누면 1 / (1 + e<sup>−(z₁ − z₂)</sup>)가 돼요. <b>두 점수의 차이에 시그모이드를 씌운 것</b>과 같아요. 교재의 A 사진은 점수가 0.369와 −0.288이라 차이가 0.657이고, 몰라일 확률은 약 66%예요. 교재에서 점수 차가 0.5보다 작으면 보류한 것은, 확률로 바꾸면 약 62%보다 낮으면 보류한 것과 같아요.</p>
+<h3>확신하고 틀리면 벌이 커요</h3>
+<div class="eq">손실 = −log(정답에 준 확률)<small>교차 엔트로피. log는 밑이 e인 자연로그</small></div>
+<p>왜 로그일까요? 사진 여러 장을 모두 맞힐 확률은 각 확률의 곱이에요. 곱은 금세 아주 작은 수가 되어 다루기 어려워요. 로그를 씌우면 곱이 합으로 바뀌고, 앞에 −를 붙이면 "확률을 크게"가 "손실을 작게"로 바뀌어요.</p>
+<div class="lab"><h3>정답에 준 확률을 바꿔 보세요</h3><div class="two"><div><label for="pz">정답 등급의 점수 z <output id="opz"></output></label><input type="range" id="pz" min="-5" max="5" step="0.1" value="0"><div class="read" id="pr"></div><p style="margin:0">정답 점수에 대한 손실의 기울기는 p − 1이에요. 거의 맞았으면 0에 가까워서 조금만 고치고, 크게 틀렸으면 −1에 가까워서 많이 고쳐요.</p></div><svg id="ce" viewBox="0 0 520 320" role="img" aria-label="정답에 준 확률에 따른 손실 곡선"></svg></div></div>
+<div class="yolo"><h3>우리 YOLO에서는</h3><p>앞의 빨간 표지에 B가 낸 3급 점수는 z = 2.305였어요. 시그모이드에 넣으면 1 / (1 + e<sup>−2.305</sup>) = 0.909예요. A가 같은 표지의 3급에 준 점수는 z = −10.95, 확률로는 0.00002였어요. 이 답의 손실은 −log(0.00002) ≈ 11로 아주 커요. A가 이런 사진을 <b>배울 때</b> 만났다면 크게 고쳤을 거예요. 하지만 학습 자료에 실제 사진이 없었어요.</p></div></section>
+
+<section id="gen"><h2>일반화: 연습 문제 점수로 시험 점수를 짐작하기</h2>
+<p>우리가 정말 줄이고 싶은 것은 <b>앞으로 만날 모든 사진</b>에서의 평균 손실이에요. 그런데 그 사진들은 아직 없어요. 그래서 가진 사진의 평균으로 대신해요.</p>
+<div class="two"><div class="eq">R = E[손실]<small>진짜 목표: 앞으로 만날 사진 전체의 기댓값</small></div><div class="eq">R̂ = (손실₁ + … + 손실ₙ) / n<small>계산할 수 있는 것: 가진 사진 n장의 평균</small></div></div>
+<p>통계에서 표본평균으로 모평균을 짐작하는 것과 같아요. 그래서 같은 조건이 필요해요. 표본은 <b>알고 싶은 집단에서</b> 뽑아야 하고, 배울 때 <b>쓰지 않은 것</b>이어야 해요.</p>
+<h3>조건 1. 배울 때 쓰지 않은 사진이어야 해요</h3>
+<p>외운 문제로 시험을 보면 실력을 알 수 없어요. 교재는 파일 이름만 다른 똑같은 사진을 찾아 뺀 다음, 물고기 사진을 240장과 61장으로 나눴어요. 우리 표지 사진에는 거의 똑같은 사진도 많았어요. 그래서 908장을 비슷한 것끼리 405묶음으로 만들고, 묶음째 학습, 검증, 시험으로 나눴어요.</p>
+<h3>조건 2. 알고 싶은 집단에서 뽑아야 해요</h3>
+<p>모델 A는 표지 그림을 배경에 붙인 합성 사진 3,685장만 배웠어요. 검증 사진도 합성이었어요. 검증 점수 98.1은 "합성 사진을 잘 푼다"는 뜻일 뿐이었어요.</p>
+<div id="genb"></div>
+<p>A가 유난히 어려운 시험 사진을 만난 것도 아니에요. A가 배운 적 없는 또 다른 실제 사진 572장에서도 44.6점이었어요. 실제 사진이라는 <b>집단 자체</b>가 달랐던 거예요. 이렇게 배운 집단과 쓰는 집단이 다른 것을 <b>분포 이동</b>이라고 해요.</p>
+<h3>같은 집단에서 뽑아도 점수는 흔들려요</h3>
+<p>시험 표지 287개 중 A는 162개, B는 267개의 등급을 맞혔어요. 확률과 통계에서 배우는 모비율의 신뢰구간으로 오차를 어림할 수 있어요.</p>
+<div class="eq">p̂ ± 1.96 √( p̂(1 − p̂) / n )<small>A는 56.4% ± 5.7%p, B는 93.0% ± 2.9%p (95% 신뢰구간)</small></div>
+<p>두 구간이 멀리 떨어져 있으니 우연으로 보기 어려워요. 다만 이 식은 표지가 서로 독립일 때 맞아요. 우리 시험 사진 183장은 원본 79장에서 나온 비슷한 사진이라, <b>실제 오차는 이보다 커요</b>.</p>
+</section>
+
+<section id="fit" class="tint"><h2>과적합: 규칙이 아니라 우연까지 외우는 것</h2>
+<p>데이터에는 <b>규칙</b>과 <b>우연</b>이 섞여 있어요. 표지의 불꽃 무늬는 규칙이고, 그 사진에만 있는 얼룩은 우연이에요. 모델이 우연까지 맞추면 배운 사진의 점수는 오르지만 새 사진에는 도움이 안 돼요.</p>
+<div class="lab"><h3>다항식의 차수를 올려 보세요</h3><p>점은 곡선 하나에 무작위 오차를 더해 만든 연습용 자료예요. 다항식이 점과의 제곱오차를 가장 작게 하도록 계산해요.</p>
+<div class="two"><div><label for="deg">다항식의 차수 <output id="odeg"></output></label><input type="range" id="deg" min="0" max="9" step="1" value="3">
+<div class="tabs" id="npt" role="group" aria-label="학습 점의 개수"><button data-v="10" aria-pressed="true">학습 점 10개</button><button data-v="60" aria-pressed="false">학습 점 60개</button></div><div class="read" id="fr"></div><p id="fm" aria-live="polite" style="margin:0"></p></div>
+<svg id="poly" viewBox="0 0 520 360" role="img" aria-label="학습 점, 진짜 곡선, 맞춘 다항식"></svg></div>
+<svg id="err" viewBox="0 0 1000 260" role="img" aria-label="차수에 따른 학습 오차와 새 점의 오차"></svg></div>
+<h3>오차를 셋으로 나눠 볼 수 있어요</h3>
+<div class="eq">새 자료의 평균 오차 = 편향² + 분산 + 없앨 수 없는 오차<small>제곱오차일 때 성립해요. 여기서 편향은 뉴런의 b와 이름만 같고 다른 뜻이에요</small></div>
+<div class="three"><p><b>편향²</b><br>모델이 너무 단순해서 생겨요. 0차식이나 1차식으로는 휜 곡선을 따라갈 수 없어요.</p><p><b>분산</b><br>학습 자료가 조금만 바뀌어도 모델이 크게 흔들려서 생겨요. 점 10개에 9차식이 그래요.</p><p><b>없앨 수 없는 오차</b><br>자료 자체에 섞인 우연이에요. 어떤 모델도 줄일 수 없어요.</p></div>
+<p>학습 점을 60개로 늘리면 9차식도 얌전해져요. 자료가 많으면 우연끼리 상쇄되어 분산이 줄어들기 때문이에요.</p>
+<div class="yolo"><h3>우리 YOLO에서는</h3><p>모델 E2를 28에폭 시점과 48에폭 시점에서 다시 시험했어요. 더 엄격한 점수(mAP50-95)로 배운 사진은 78.0에서 83.0으로 올랐어요. 처음 보는 사진은 56.8에서 53.4로 내려갔지만, 이 하락은 시험 표지가 하나뿐인 4.2급 때문이었어요. 그 등급을 빼면 54.1로 같아요. 학습 중에 쓴 검증 사진의 점수는 61.7에서 57.3으로 내려갔어요.</p><p>말할 수 있는 것은 여기까지예요. <b>20에폭을 더 배우자 배운 사진만 나아지고, 배우지 않은 사진은 나아지지 않았어요.</b> 과적합이 시작될 때 보이는 모습이에요. 다만 28에폭은 검증 점수가 가장 높아서 고른 시점이라, 검증 점수의 하락은 실제보다 커 보일 수 있어요.</p></div>
+<h3>A의 실패와 과적합은 달라요</h3>
+<table><thead><tr><th></th><th>과적합</th><th>분포 이동 (모델 A)</th></tr></thead><tbody><tr><th>원인</th><td>배운 사진의 우연까지 외움</td><td>배운 집단과 쓰는 집단이 다름</td></tr><tr><th>검증 점수로 알 수 있나</th><td>알 수 있어요. 검증 점수가 멈추거나 떨어져요</td><td>검증 사진도 합성이면 알 수 없어요</td></tr><tr><th>처방</th><td>일찍 멈추기, 증강, 자료 늘리기</td><td>실제로 쓸 환경의 사진으로 배우고 검증하기</td></tr></tbody></table>
+<p style="margin-top:18px"><b>일찍 멈추기</b>는 검증 점수가 정해진 횟수 동안 최고 기록을 넘지 못하면 학습을 끝내는 방법이에요. E2는 28에폭의 기록을 20에폭 동안 넘지 못해 48에폭에서 멈췄어요. <b>증강</b>은 사진을 조금씩 바꿔 같은 우연이 되풀이되지 않게 하는 방법이에요. A와 B는 조금 돌리기, 크기 바꾸기, 네 장 이어 붙이기를 썼어요.</p></section>
+
+<section id="eval"><h2>채점하는 법과 모른다고 말하는 법</h2>
+<h3>상자가 얼마나 겹쳐야 정답일까요</h3>
+<div class="eq">IoU = 겹친 넓이 / 합친 넓이<small>A ∩ B의 넓이를 A ∪ B의 넓이로 나눈 값</small></div>
+<p>모델 B가 찾은 빨간 표지로 계산해 볼게요. 정답 상자는 41 × 59 = 2,419이고 예측 상자는 43.6 × 61.2 = 2,668이에요. 정답이 예측 안에 쏙 들어가서 겹친 넓이는 2,419, 합친 넓이는 2,668이에요. IoU는 2,419 / 2,668 = 약 <b>0.91</b>이에요.</p>
+<div class="lab"><div class="two"><div><h3>예측 상자를 밀어 보세요</h3><label for="sh">옆으로 민 거리 <output id="osh"></output></label><input type="range" id="sh" min="0" max="100" step="1" value="20"><div class="read" id="ir"></div><p style="margin:0">크기가 같은 상자는 너비의 1/3을 넘게 밀리면 IoU가 0.5보다 작아져요.</p></div><svg id="iou" viewBox="0 0 520 260" role="img" aria-label="정답 상자와 예측 상자의 겹침"></svg></div></div>
+<p><b>mAP50</b>은 IoU가 0.5 이상이고 등급도 맞은 상자를 정답으로 보고, 등급마다 점수를 낸 뒤 평균한 값이에요. 등급끼리 똑같은 비중으로 평균하기 때문에, 표지가 하나뿐인 등급도 점수를 크게 흔들어요. E2의 4.2급에서 겪은 일이에요.</p>
+<h3>어디서 틀렸는지는 혼동행렬이 알려 줘요</h3>
+<p>교재의 CPU 학습 결과는 몰라 36장 중 35장, 파브다 25장 모두를 맞혔어요. 정답률은 60 / 61 = 98.4%예요. 우리 문제에서는 틀림이 두 종류예요. 등급을 헷갈린 것과 아예 놓친 것이에요.</p>
+<div id="confb"></div>
+<p>A가 가장 많이 한 실수는 3급을 2.1급으로 답한 14개예요. 둘 다 빨간 바탕에 불꽃 그림이라 아래 숫자로 구별해야 해요. <b>점수가 높다고 맞는 것도 아니에요.</b> A는 한 사진에서 틀린 답에 0.93을 줬어요.</p>
+<h3>자신 없으면 사람에게 넘겨요</h3>
+<p>교재에서는 두 점수의 차이가 기준보다 작으면 이름을 숨겼어요. 우리는 표지의 네 자리 UN 번호를 읽을 때 숫자 모델 두 개의 답이 같고 확신도가 기준을 넘을 때만 통과시켜요. 나머지는 "확인 필요"로 남겨요.</p>
+<table><thead><tr><th>기준 (1,904회 시험)</th><th>맞는 통과</th><th>틀린 통과</th></tr></thead><tbody><tr><td>0.6</td><td>1,376</td><td>10</td></tr><tr><td><b>0.8 (사용)</b></td><td>1,292</td><td>2</td></tr></tbody></table>
+<p style="margin-top:14px">틀린 통과 8개를 막는 대신 맞는 답 84개도 사람이 확인하게 됐어요. 위험물에서는 틀린 번호가 더 위험해서 0.8을 골랐어요. 다만 이 기준은 시험 결과를 보고 정했으니, 새 사진으로 다시 확인해야 해요.</p></section>
+
+<section id="batch" class="tint"><h2>한 번에 몇 장을 보고 고칠까요</h2>
+<p>사진 한 장만 보고 가중치를 바꾸면 그 사진의 우연에 끌려가요. 그래서 여러 장의 기울기를 평균 내요. 이 묶음이 <b>배치</b>예요. 그런데 역전파를 하려면 층마다 중간 결과를 남겨 둬야 해서 GPU 메모리를 많이 써요. 교재에서 사진 8장을 넣었을 때, 순전파 직후 메모리는 추론 33.25MiB, 학습 117.25MiB였어요.</p>
+<h3>나눠서 보고, 모아서 한 번에 고쳐요</h3>
+<p>메모리가 모자라면 작은 묶음으로 나눠 기울기만 더해 두었다가 마지막에 한 번 고쳐요. 이것이 <b>기울기 누적</b>이에요. 비중을 맞추려면 묶음의 크기가 아니라 <b>전체 장수</b>로 나눠야 해요.</p>
+<div class="eq">(① + ② + ③) / 4 + ④ / 4 = 네 장의 평균<small>따로 평균 내어 반씩 더하면 ④의 비중이 1/4이 아니라 1/2이 돼요</small></div>
+<div class="yolo"><h3>우리 YOLO에서는</h3><p>모델 B는 사진을 16장씩 봤고, 프로그램이 기울기를 4번 모아 64장마다 한 번 고쳤어요. 가중치 자체는 약 36MiB인데 학습 중 최고 21.3G를 썼어요. 대부분은 역전파에 쓸 중간 결과와 그 밖의 학습용 값이에요.</p></div></section>
+
+<section id="qa"><h2>예상 질문</h2><dl style="margin-top:0">
+<dt>왜 실제 사진만으로 배우지 않았나요?</dt><dd>학습에 쓴 실제 사진은 572장뿐이고, 아주 적은 등급도 있어요. 합성 사진으로 등급마다 자료를 채우고 실제 사진으로 현실의 모습을 더했어요.</dd>
+<dt>점수가 좋아진 것이 정말 실제 사진 덕분인가요?</dt><dd>A와 B는 구조, 에폭 수, 증강, 시드가 같고 학습 자료만 달라요. 다만 시드만 바꿔 B를 다시 학습하니 88점대가 86점이 됐어요. 2점쯤의 차이는 우연일 수 있지만, 40점 차이를 우연으로 보기는 어려워요.</dd>
+<dt>다른 항만에서도 잘되나요?</dt><dd>아직 몰라요. 학습과 시험 사진이 같은 자료 모음에서 나왔어요. 다른 장소의 사진으로 시험해야 답할 수 있어요.</dd>
+<dt>모델은 표지의 뜻을 이해하나요?</dt><dd>아니에요. 색과 무늬가 등급과 함께 나타나는 규칙을 숫자로 배웠을 뿐이에요. 그래서 색이 바랜 실제 표지 앞에서 A가 틀렸다고 짐작하지만, 색이 원인이라고 증명한 것은 아니에요.</dd><dt>정답은 모두 믿을 수 있나요?</dt><dd>아니에요. 시험 사진 일부에는 정답에서 빠진 표지가 있었어요. 그래서 정답 상자가 없는 곳을 모델이 찾았다고 모두 틀린 것은 아니에요.</dd></dl></section>
+
+<footer><p class="note">개념과 손계산은 부경대학교 2026년 인공지능 부트캠프 4일차 교재 "어류 사진으로 보는 신경망의 학습"을 바탕으로 했어요. 신뢰구간, 편향과 분산, 다항식 실험, 접선 근사, IoU는 이해를 돕기 위해 더한 내용이에요. 모델의 숫자는 직접 학습하고 시험한 기록에서 가져왔어요. 두 모델을 비교한 사진은 <a href="https://claude.ai/artifact/Gjqy9XHxKfZmY6oMiHsP9M">일반화와 과적합 딥다이브</a>에 있어요.</p></footer>
+<dialog id="zoom"><img id="zi" alt=""></dialog>
+<script>{
+const $=i=>document.getElementById(i),f=(x,d=2)=>{const s=(+x).toFixed(d).replace(/^-(0(\.0*)?)$/,'$1');return s.replace('-','−')},sig=z=>1/(1+Math.exp(-z)),RED='#c8321a',BLU='#0b57b0',INK='#14171c',GRN='#14713a',GRY='#6b7280';
+const stat=a=>a.map(([k,v,c])=>`<span>${k}<b${c?` style="color:${c}"`:''}>${v}</b></span>`).join('');
+const L=(x1,y1,x2,y2,c=GRY,w=1,d='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''}/>`,T=(x,y,s,a='start',c=INK)=>`<text x="${x}" y="${y}" text-anchor="${a}" style="fill:${c}">${s}</text>`,P=(pts,c,w=3,d='')=>`<polyline fill="none" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''} points="${pts.map(p=>p.map(v=>v.toFixed(1)).join()).join(' ')}"/>`,C=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const rng=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n),group=(id,cb)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(id).children)x.setAttribute('aria-pressed',x===b);cb(b.dataset.v)});
+const bar=(n,segs)=>`<div class="bar"><span>${n}</span><div class="track">${segs.map(([w,c,t])=>`<i class="${c}" style="width:${w}%">${t}</i>`).join('')}</div></div>`;
+
+{const X=z=>260+z*110,Y=v=>280-v*110;
+const draw=()=>{const a=+$('w1').value,b=+$('w2').value,c=+$('b0').value,z=.6*a+.4*b+c,s=z*sig(z);$('ow1').textContent=f(a,1);$('ow2').textContent=f(b,1);$('ob0').textContent=f(c,1);
+$('nr').innerHTML=stat([['합 z',f(z)],['ReLU 출력',f(Math.max(0,z)),RED],['SiLU 출력',f(s),BLU]]);const cx=X(Math.max(-2.3,Math.min(2.3,z)));
+$('act').innerHTML=L(0,280,520,280)+L(260,10,260,335)+T(512,300,'z','end')+T(8,30,'ReLU','start',RED)+T(8,54,'SiLU','start',BLU)+P([[X(-2.36),Y(0)],[X(0),Y(0)],[X(2.36),Y(2.36)]],RED)+P(rng(-2.36,2.36,60).map(q=>[X(q),Y(q*sig(q))]),BLU)+L(cx,10,cx,335,INK,1.5,'5 5')+C(cx,Y(Math.min(2.36,Math.max(0,z))),7,RED)+C(cx,Y(Math.max(-.4,Math.min(2.36,s))),7,BLU)};
+for(const i of['w1','w2','b0'])$(i).addEventListener('input',draw);draw()}
+
+{const n=[['가중치 w₁','1'],['합 z','0.2'],['출력 h','0.2'],['손실','0.64']],e=['입력 0.6','ReLU 1','제곱오차 −1.6'],op=['× 0.6, 나머지 더하기','ReLU','(h − 1)²'];
+$('graph').innerHTML=n.map(([k,v],i)=>`<rect x="${10+i*280}" y="75" width="140" height="90" fill="#fff" stroke="${INK}" stroke-width="2"/>`+T(80+i*280,108,k,'middle')+`<text x="${80+i*280}" y="146" text-anchor="middle" style="font-size:26px;font-weight:800">${v}</text>`).join('')+e.map((t,i)=>{const a=152+i*280,b=288+i*280-0;return`<line x1="${a}" y1="100" x2="${b-2}" y2="100" stroke="${BLU}" stroke-width="3" marker-end="url(#ar)"/><line x1="${b-2}" y1="142" x2="${a}" y2="142" stroke="${RED}" stroke-width="3" marker-end="url(#ar)"/>`+T((a+b)/2,60,op[i],'middle',BLU)+T((a+b)/2,196,t,'middle',RED)}).join('')+T(10,24,'파랑: 값을 앞으로 계산 (순전파)','start',BLU)+T(10,240,'빨강: 변화율을 거꾸로 곱하기 (역전파)','start',RED)}
+
+{let fn='relu',b0=0,s,h;const F=z=>fn==='relu'?[Math.max(0,z),z>0?1:0]:[z*sig(z),sig(z)*(1+z*(1-sig(z)))],loss=()=>{const z=.6*s[0]+.4*s[1]+s[2],[o,d]=F(z);return{z,o,d,l:(o-1)**2}};
+const draw=m=>{const q=loss(),mx=Math.max(1,...h);$('olr').textContent=f($('lr').value);$('gr').innerHTML=stat([['걸음',h.length-1],['w₁',f(s[0],3)],['w₂',f(s[1],3)],['b',f(s[2],3)],['출력',f(q.o,3)],['손실',f(q.l,3),RED]]);
+const n=Math.max(8,h.length-1),X=i=>50+i*450/n,Y=v=>225-v/mx*195;$('lossc').innerHTML=L(50,225,510,225)+L(50,20,50,225)+T(42,230,'0','end')+T(42,36,f(mx,1),'end')+T(505,250,'걸음','end')+P(h.map((v,i)=>[X(i),Y(v)]),RED)+h.map((v,i)=>C(X(i),Y(v),5,RED)).join('');$('gm').textContent=m||'버튼을 누르면 순전파, 손실, 역전파, 갱신을 한 번 해요.'};
+const reset=()=>{s=[1,-1,b0];h=[loss().l];draw()};
+$('step').onclick=()=>{const q=loss(),g=2*(q.o-1)*q.d,lr=+$('lr').value;if(h.length>30)return draw('30걸음까지 볼 수 있어요. 처음부터 다시 해 보세요.');[.6,.4,1].forEach((x,i)=>s[i]-=lr*g*x);const n=loss().l;h.push(n);draw(Math.abs(g)<1e-12?'기울기가 0이라 아무것도 바뀌지 않았어요. 멈춘 뉴런이에요.':`w₁의 기울기 ${f(g*.6,3)}. 손실이 ${f(q.l,3)}에서 ${f(n,3)}으로 ${n<q.l?'줄었어요.':n>q.l?'늘었어요. 학습률이 너무 커서 지나쳤어요.':'그대로예요.'}`)};
+$('reset').onclick=reset;$('lr').oninput=()=>$('olr').textContent=f($('lr').value);group('afn',v=>{fn=v;reset()});group('bst',v=>{b0=+v;reset()});reset()}
+
+{const D=[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 255, 218, 255, 254, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 252, 255, 176, 61, 178, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 252, 255, 169, 55, 63, 54, 180, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 252, 255, 167, 53, 71, 69, 70, 54, 182, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 253, 255, 163, 51, 70, 77, 32, 77, 68, 55, 184, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 253, 255, 158, 50, 76, 67, 37, 19, 41, 72, 72, 55, 187, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 253, 255, 153, 49, 77, 77, 31, 11, 15, 15, 39, 76, 69, 56, 188, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 253, 255, 149, 48, 77, 81, 69, 18, 9, 54, 10, 16, 72, 85, 66, 56, 191, 255, 252, 255, 255, 255, 255, 255, 255, 255, 254, 253, 255, 145, 48, 78, 82, 81, 39, 12, 36, 74, 38, 15, 63, 81, 83, 67, 57, 193, 255, 252, 255, 255, 255, 255, 255, 254, 254, 255, 140, 48, 78, 81, 78, 85, 48, 10, 69, 85, 58, 13, 72, 81, 78, 84, 66, 58, 195, 255, 252, 255, 255, 255, 254, 254, 255, 136, 47, 79, 81, 77, 80, 80, 79, 53, 69, 82, 54, 63, 83, 78, 79, 78, 83, 66, 58, 197, 255, 252, 255, 254, 255, 254, 131, 48, 79, 81, 78, 78, 78, 82, 70, 46, 43, 45, 44, 53, 79, 79, 79, 80, 78, 84, 66, 60, 200, 255, 253, 254, 248, 128, 47, 79, 80, 80, 80, 80, 78, 80, 78, 72, 75, 76, 76, 77, 79, 79, 81, 79, 78, 79, 84, 67, 62, 193, 255, 255, 149, 39, 79, 81, 78, 79, 80, 78, 78, 79, 79, 80, 80, 80, 81, 80, 79, 80, 81, 79, 80, 78, 81, 73, 48, 159, 255, 254, 220, 84, 55, 81, 79, 78, 79, 80, 79, 79, 79, 79, 78, 79, 80, 78, 80, 80, 79, 79, 78, 82, 73, 49, 149, 255, 253, 253, 255, 216, 72, 58, 81, 79, 79, 79, 80, 79, 79, 79, 78, 80, 79, 79, 79, 78, 80, 79, 82, 74, 49, 137, 255, 253, 254, 255, 252, 255, 203, 64, 62, 82, 79, 79, 80, 79, 79, 79, 79, 80, 78, 79, 79, 79, 80, 81, 76, 49, 126, 252, 254, 254, 255, 255, 255, 252, 255, 189, 57, 64, 81, 78, 80, 79, 79, 79, 79, 79, 79, 80, 79, 79, 82, 76, 51, 117, 248, 254, 254, 255, 255, 255, 255, 255, 252, 255, 173, 54, 67, 81, 79, 80, 80, 80, 80, 79, 80, 79, 79, 80, 77, 51, 108, 243, 255, 253, 255, 255, 255, 255, 255, 255, 255, 252, 255, 156, 50, 70, 82, 79, 79, 80, 75, 79, 79, 79, 81, 78, 53, 99, 237, 255, 253, 255, 255, 255, 255, 255, 255, 255, 255, 254, 253, 255, 140, 49, 73, 82, 80, 79, 44, 64, 82, 81, 78, 54, 90, 231, 255, 253, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 253, 251, 124, 49, 76, 81, 78, 51, 58, 84, 79, 56, 82, 223, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 255, 245, 109, 49, 78, 76, 49, 72, 82, 57, 77, 215, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 253, 255, 237, 95, 51, 80, 84, 80, 59, 70, 206, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 253, 255, 227, 83, 54, 78, 60, 65, 196, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 252, 255, 214, 74, 52, 62, 185, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 252, 255, 202, 71, 173, 255, 252, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 255, 217, 255, 254, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255],K=[[-1,0,1,-1,0,1,-1,0,1],[-1,-1,-1,0,0,0,1,1,1],Array(9).fill(1/9)];let k=0,cx=9,cy=9;const I=$('ci'),O=$('co'),win=(x,y)=>[0,1,2].flatMap(r=>[0,1,2].map(c=>D[(y+r)*28+x+c]/255)),out=(x,y)=>win(x,y).reduce((s,v,i)=>s+v*K[k][i],0);
+const paint=(c,n,fnc)=>{const g=c.getContext('2d'),m=g.createImageData(n,n);for(let i=0;i<n*n;i++){const[r,gg,b]=fnc(i%n,i/n|0);m.data.set([r,gg,b,255],i*4)}g.putImageData(m,0,0)};
+const draw=()=>{const inW=(x,y,w)=>x>=cx&&x<cx+w&&y>=cy&&y<cy+w;paint(I,28,(x,y)=>{const v=D[y*28+x];return inW(x,y,3)?[v*.45+140,v*.45+115,v*.35]:[v,v,v]});
+paint(O,26,(x,y)=>{if(x===cx&&y===cy)return[255,205,0];const v=out(x,y);if(k===2)return[255-v*255*.95,255-v*255*.65,255-v*255*.3];const t=Math.min(1,Math.abs(v)/2.2);return v>0?[255-t*244,255-t*168,255-t*79]:[255-t*55,255-t*205,255-t*229]});
+$('cg').innerHTML=win(cx,cy).map((v,i)=>`<span>${f(v)}<br>× ${k===2?'1/9':f(K[k][i],0)}</span>`).join('');$('cs').innerHTML=`모두 더하면 <b>${f(out(cx,cy))}</b>. 오른쪽 노란 칸에 들어가요.`};
+const mv=(x,y)=>{cx=Math.max(0,Math.min(25,x));cy=Math.max(0,Math.min(25,y));draw()},pt=e=>{const r=I.getBoundingClientRect();mv(Math.floor((e.clientX-r.left)/r.width*28)-1,Math.floor((e.clientY-r.top)/r.height*28)-1)};
+I.addEventListener('pointerdown',pt);I.addEventListener('pointermove',e=>{if(e.buttons)pt(e)});I.addEventListener('keydown',e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();mv(cx+d[0],cy+d[1])}});group('flt',v=>{k=+v;draw()});draw()}
+
+{const X=p=>50+p*440,Y=l=>280-l*50;const draw=()=>{const z=+$('pz').value,p=sig(z),l=-Math.log(p);$('opz').textContent=f(z,1);$('pr').innerHTML=stat([['확률 p',f(p,3),BLU],['손실',f(l,3),RED],['기울기 p − 1',f(p-1,3)]]);
+$('ce').innerHTML=L(50,280,500,280)+L(50,10,50,280)+T(50,304,'0','middle')+T(490,304,'1','middle')+T(270,304,'정답에 준 확률','middle')+T(60,24,'손실')+P(rng(.0055,1,120).map(q=>[X(q),Y(-Math.log(q))]),RED)+L(X(p),Y(l),X(p),280,INK,1.5,'5 5')+C(X(p),Y(l),8,RED)};$('pz').oninput=draw;draw()}
+
+const im=(n,c,s)=>`<figure><img data-f src="img/flow_${n}.jpg" alt="${c}" width="640" height="640"><figcaption>${c}<br><span style="font-weight:400">${s}</span></figcaption></figure>`;
+$('fl').innerHTML=[['input','1. 사진을 넣어요','가로세로 1280점으로 맞추고 색을 0~1의 숫자로 바꿔요.'],['l0','2. 선과 경계를 찾아요','첫 합성곱 층. 밝을수록 반응이 커요. 32장 중 4장.'],['mid','3. 반응을 다시 섞어요','4번 블록. 사람이 뜻을 읽기 어려워요. 256장 중 4장.'],['deep','4. 넓은 영역을 요약해요','22번 블록. 40 × 40칸. 512장 중 4장.'],['cand','5. 후보 상자를 내요','30개지만 거의 겹쳐서 세 개처럼 보여요.'],['final','6. 겹친 것을 지우고 답해요','3급 0.91, 9급 0.90, 해양오염물질 0.89. 모두 맞았어요.']].map(a=>im(...a)).join('');
+$('cl').innerHTML=[['l0','얕은 층','특징 맵 640 × 640, 32장 중 4장'],['mid','중간 층','160 × 160, 256장 중 4장'],['deep','깊은 층','40 × 40, 512장 중 4장']].map(a=>im(...a)).join('');
+const KO=c=>c.replace(/^class(.+)/,'$1급').replace('marine_pollutant','해양오염물질').replace('limited_quantity','소량위험물').replace('un_plate','UN 번호판').replace('container','컨테이너'),SA=[["class2.1", 0.923758, 2.495], ["class4.2", 2.7e-05, -10.504], ["class3", 1.8e-05, -10.95], ["class6.2", 1e-05, -11.557], ["limited_quantity", 9e-06, -11.656], ["class4.1", 4e-06, -12.4], ["class6.1", 3e-06, -12.761], ["class1", 2e-06, -13.298], ["class9", 1e-06, -13.791], ["class7", 0.0, -15.596], ["class1.4", 0.0, -15.833], ["marine_pollutant", 0.0, -15.914], ["class2.2", 0.0, -16.852], ["class5.2", 0.0, -16.914], ["class8", 0.0, -17.729], ["class4.3", 0.0, -17.856], ["class2.3", 0.0, -20.115], ["class5.1", 0.0, -22.395], ["container", 0.0, -26.487], ["un_plate", 0.0, -27.631]],SBB=[["class3", 0.90928, 2.305], ["class2.1", 9.4e-05, -9.274], ["class4.1", 2e-05, -10.806], ["class1.4", 1.6e-05, -11.061], ["class2.3", 7e-06, -11.931], ["class5.2", 6e-06, -11.959], ["class1", 3e-06, -12.619], ["class4.3", 3e-06, -12.711], ["class4.2", 2e-06, -13.331], ["class9", 1e-06, -13.634], ["marine_pollutant", 1e-06, -14.506], ["class8", 0.0, -16.371], ["class6.2", 0.0, -16.665], ["class6.1", 0.0, -16.807], ["limited_quantity", 0.0, -17.204], ["class5.1", 0.0, -17.658], ["class7", 0.0, -18.637], ["class2.2", 0.0, -21.822], ["container", 0.0, -23.201], ["un_plate", 0.0, -25.572]];
+$('sc').innerHTML=[['A','합성 사진만 배움',SA],['B','실제 사진도 배움',SBB]].map(([m,s,d])=>`<div><p style="margin-bottom:4px"><span class="chip k${m}">${m}</span>${s}</p>${['class3','class2.1'].map(k=>{const v=d.find(x=>x[0]===k);return bar(KO(k)+(k==='class3'?' (정답)':''),[[v[1]*100,k==='class3'?'g':'c',v[1]>.1?f(v[1],2):'']])+(v[1]>.1?'':`<p style="font-size:17px;margin:0">${KO(k)} 점수 ${v[1].toFixed(5)}</p>`)}).join('')}</div>`).join('');
+{const bx=(x,y,w,h,a,c='#fff',tc=INK)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="${tc===INK?INK:c}" stroke-width="2"/>`+a.map((s,i)=>T(x+w/2,y+h/2+6+(i-(a.length-1)/2)*23,s,'middle',tc)).join(''),ar=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="2.5" marker-end="url(#ar)"/>`;
+$('pg').innerHTML=bx(10,165,90,70,['사진'])+ar(100,180,148,70)+ar(100,200,148,200)+ar(100,220,148,330)+bx(150,25,190,80,['컨테이너 찾기','점수 0.35 이상'])+bx(150,160,190,80,['표지와 등급 찾기','점수 0.35 이상'])+bx(150,295,190,80,['UN 번호판 찾기','점수 0.35 이상'])+ar(340,65,388,65)+ar(340,165,388,95)+bx(390,25,220,80,['표지가 어느 컨테이너','것인지 정하기'])+ar(610,80,668,128)+ar(340,335,388,335)+ar(300,240,388,305)+bx(390,295,170,80,['숫자 모델 두 개가','따로 읽기'])+ar(560,335,618,290)+ar(340,200,618,200)+bx(620,130,230,190,['모두 만족하나요?','가장 흐린 자리도 0.8 이상','두 모델의 답이 같음','UN 번호표에 있음','표지 등급과 맞음'])+ar(850,185,918,145)+ar(850,265,918,315)+T(880,148,'예','middle',GRN)+T(872,346,'아니요','middle',RED)+bx(920,105,190,80,['번호를 판정에 사용'],GRN,'#fff')+bx(920,275,190,80,['확인 필요','사람에게 넘기기'],RED,'#fff')}
+{const H=[[4.88457, 0.76308], [1.46692, 0.82534], [1.11932, 0.85488], [0.99653, 0.88702], [0.89654, 0.89361], [0.85975, 0.91902], [0.81999, 0.90629], [0.79871, 0.91893], [0.74533, 0.93362], [0.70582, 0.93896], [0.7057, 0.94467], [0.69767, 0.94373], [0.67715, 0.94853], [0.6757, 0.95628], [0.64896, 0.9535], [0.62723, 0.95885], [0.62066, 0.95385], [0.61514, 0.96443], [0.5988, 0.96358], [0.60951, 0.95479], [0.59442, 0.96328], [0.58799, 0.96367], [0.56989, 0.96765], [0.57414, 0.96655], [0.56662, 0.96307], [0.54979, 0.96206], [0.55141, 0.9642], [0.53766, 0.96762], [0.53435, 0.96767], [0.53686, 0.9622], [0.53878, 0.96722], [0.50924, 0.96483], [0.51472, 0.96735], [0.50363, 0.9704], [0.50947, 0.97161], [0.50557, 0.97042], [0.50142, 0.97267], [0.49598, 0.96669], [0.48571, 0.97287], [0.49833, 0.97055], [0.48579, 0.97605], [0.47764, 0.97202], [0.46592, 0.96982], [0.46931, 0.97427], [0.46732, 0.97372], [0.47153, 0.97614], [0.46851, 0.97648], [0.45486, 0.97535], [0.45764, 0.97481], [0.45107, 0.97334], [0.44527, 0.97085], [0.45355, 0.97372], [0.44324, 0.9724], [0.44377, 0.97078], [0.43726, 0.97144], [0.43547, 0.97257], [0.43011, 0.97312], [0.42852, 0.97617], [0.42353, 0.97588], [0.42179, 0.97364], [0.42194, 0.97597], [0.41025, 0.97708], [0.41645, 0.97339], [0.41039, 0.97491], [0.40739, 0.97442], [0.39939, 0.97385], [0.40559, 0.97326], [0.39493, 0.97651], [0.40637, 0.97647], [0.39767, 0.97625], [0.40229, 0.97693], [0.39284, 0.97715], [0.38038, 0.97758], [0.38426, 0.97637], [0.37828, 0.97653], [0.37589, 0.9773], [0.37288, 0.97608], [0.36637, 0.97597], [0.38007, 0.97672], [0.37763, 0.97731], [0.3742, 0.97866], [0.36287, 0.97934], [0.36801, 0.97627], [0.35912, 0.97595], [0.35492, 0.97711], [0.35783, 0.97786], [0.36724, 0.97814], [0.35154, 0.97685], [0.34861, 0.97642], [0.34847, 0.9769], [0.25422, 0.9774], [0.24671, 0.97787], [0.24759, 0.97748], [0.24014, 0.97746], [0.23944, 0.9767], [0.23798, 0.97618], [0.23849, 0.97758], [0.23558, 0.97765], [0.23257, 0.97739], [0.22935, 0.97742]],X=i=>60+i*8.9,Y=v=>260-v/5*230,Z=v=>260-v*230;$('hist').innerHTML=L(60,260,945,260)+[1,25,50,75,100].map(e=>T(X(e-1),285,e+(e===100?'에폭':''),'middle')).join('')+L(X(90),20,X(90),260,GRY,1.5,'5 5')+P(H.map((h,i)=>[X(i),Y(h[0])]),RED)+P(H.map((h,i)=>[X(i),Z(h[1])]),BLU)+T(120,Y(1.2),'등급 손실 4.88 → 0.23','start',RED)+T(120,70,'검증 mAP50 0.763 → 0.977','start',BLU)+T(X(90)-8,150,'증강 끔','end',GRY)}
+$('genb').innerHTML='<h3>같은 모델, 다른 시험지 (mAP50 × 100)</h3>'+[['합성 검증 392장',98.1,98.2],['실제 시험 183장',47.5,88.4]].map(([t,a,b])=>`<p style="margin:12px 0 0"><b>${t}</b></p>`+bar('A 합성만',[[a,'a',f(a,1)]])+bar('B 합성+실제',[[b,'b',f(b,1)]])).join('');
+$('confb').innerHTML=[['모델 A',162,82,43],['모델 B',267,7,13]].map(([n,a,b,c])=>bar(n,[[a/2.87,'g','맞음 '+a],[b/2.87,'a',b>20?'등급 혼동 '+b:''],[c/2.87,'c','']])).join('')+'<p>빨강은 등급 혼동, 회색은 놓침이에요. A는 82개와 43개, B는 7개와 13개예요.</p>';
+
+{let sd=0;const R=()=>{sd=(sd+0x6D2B79F5)|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},N=()=>Math.sqrt(-2*Math.log(1-R()))*Math.cos(2*Math.PI*R()),G=x=>Math.sin(2.6*x)*.8,mk=(n,s)=>{sd=s;return rng(-1,1,n-1).map(x=>[x,G(x)+N()*.22])},sets={10:mk(10,23),60:mk(60,71)};sd=99;const te=Array.from({length:400},()=>{const x=R()*2-1;return[x,G(x)+N()*.22]});
+const B=(x,d)=>{const t=[1,x];for(let i=2;i<=d;i++)t.push(2*x*t[i-1]-t[i-2]);return t.slice(0,d+1)},fit=(p,d)=>{const n=d+1,M=Array.from({length:n},()=>Array(n+1).fill(0));for(const[x,y]of p){const b=B(x,d);for(let i=0;i<n;i++){for(let j=0;j<n;j++)M[i][j]+=b[i]*b[j];M[i][n]+=b[i]*y}}for(let i=0;i<n;i++){let q=i;for(let r=i;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[q][i]))q=r;[M[i],M[q]]=[M[q],M[i]];for(let r=0;r<n;r++)if(r!==i){const z=M[r][i]/M[i][i];for(let c=i;c<=n;c++)M[r][c]-=z*M[i][c]}}const w=M.map((r,i)=>r[n]/r[i]);return x=>B(x,d).reduce((s,v,i)=>s+v*w[i],0)},mse=(g,p)=>p.reduce((s,[x,y])=>s+(g(x)-y)**2,0)/p.length;
+let n=10;const X=x=>260+x*240,Y=y=>180-y*105,cl=v=>Math.max(-20,Math.min(380,v));
+const draw=()=>{const d=+$('deg').value,p=sets[n],g=fit(p,d),es=rng(0,9,9).map(k=>{const h=fit(p,k);return[mse(h,p),mse(h,te)]}),[a,b]=es[d],best=es.reduce((m,e,i)=>e[1]<es[m][1]?i:m,0);
+$('odeg').textContent=d+'차';$('fr').innerHTML=stat([['학습 점의 오차',f(a,3),BLU],['새 점의 오차',f(b,3),RED]]);$('fm').textContent=d<best&&b>es[best][1]*1.25?'너무 단순해요. 배운 점도 새 점도 잘 맞히지 못해요.':b>es[best][1]*1.25?'배운 점은 잘 맞히는데 새 점의 오차가 커졌어요. 과적합이에요.':'배운 점과 새 점을 비슷하게 잘 맞혀요.';
+$('poly').innerHTML=P(rng(-1,1,60).map(x=>[X(x),Y(G(x))]),GRN,3,'7 6')+P(rng(-1,1,200).map(x=>[X(x),cl(Y(g(x)))]),RED,3.5)+p.map(([x,y])=>C(X(x),Y(y),n>10?4:7,BLU)).join('')+T(12,28,'초록 점선: 진짜 곡선','start',GRN)+T(12,52,'빨강: 맞춘 다항식','start',RED);
+const EX=k=>90+k*90,EY=v=>215-Math.min(v,.4)/.4*185;$('err').innerHTML=L(60,215,960,215)+rng(0,9,9).map(k=>T(EX(k),242,k+'차','middle')).join('')+P(es.map((e,k)=>[EX(k),EY(e[0])]),BLU)+P(es.map((e,k)=>[EX(k),EY(e[1])]),RED)+L(EX(d),20,EX(d),215,INK,1.5,'5 5')+C(EX(d),EY(a),7,BLU)+C(EX(d),EY(b),7,RED)+T(700,28,'빨강: 새 점의 오차','start',RED)+T(700,52,'파랑: 학습 점의 오차','start',BLU)};
+$('deg').oninput=draw;group('npt',v=>{n=+v;draw()});draw()}
+
+{const draw=()=>{const s=+$('sh').value/100,i=(1-s)/(1+s),w=220,x=60;$('osh').textContent='너비의 '+f(s*100,0)+'%';$('ir').innerHTML=stat([['IoU',f(i),i>=.5?GRN:RED],['mAP50의 판정',i>=.5?'자리 맞음':'자리 틀림',i>=.5?GRN:RED]]);
+$('iou').innerHTML=(s<1?`<rect x="${x+w*s}" y="40" width="${w*(1-s)}" height="180" fill="#ffcd00"/>`:'')+`<rect x="${x}" y="40" width="${w}" height="180" fill="none" stroke="${GRN}" stroke-width="5"/><rect x="${x+w*s}" y="40" width="${w}" height="180" fill="none" stroke="${RED}" stroke-width="5"/>`+T(x,28,'정답','start',GRN)+T(x+w*s+w,246,'예측','end',RED)};$('sh').oninput=draw;draw()}
+document.addEventListener('click',e=>{if(e.target.matches('img[data-f]')){$('zi').src=e.target.src;$('zi').alt=e.target.alt;$('zoom').showModal()}else if(e.target.closest('dialog'))$('zoom').close()});
+}</script></body></html>
